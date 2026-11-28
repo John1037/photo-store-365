@@ -4,6 +4,9 @@ import { AuthProvider, useAuth } from './lib/auth'
 import Layout from './components/Layout'
 import LoginPage from './pages/LoginPage'
 import ProjectsPage from './pages/ProjectsPage'
+import ProjectPage from './pages/ProjectPage'
+import AlbumPage from './pages/AlbumPage'
+import SetPage from './pages/SetPage'
 
 const queryClient = new QueryClient()
 
@@ -16,7 +19,9 @@ function AppRoutes() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<ProjectsPage />} />
-        {/* next: /projects/:id, /albums/:id, /sets/:id, slideshow */}
+        <Route path="projects/:projectId" element={<ProjectPage />} />
+        <Route path="albums/:albumId" element={<AlbumPage />} />
+        <Route path="sets/:setId" element={<SetPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

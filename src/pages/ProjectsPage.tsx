@@ -1,26 +1,52 @@
-import { useQuery } from '@tanstack/react-query'
-import { supabase } from '../lib/supabase'
+import { useState } from 'react'
+import { useLibrary } from '../lib/api'
+import { projectCover } from '../lib/covers'
+import { formatDate, plural } from '../lib/util'
+import { Card, CardGrid } from '../components/Cards'
+import { NewProjectDialog, NewSetDialog } from '../components/Dialogs'
+import { Button, EmptyState, ErrorText, PageHeader } from '../components/ui'
 
-// Placeholder: proves auth + RLS end to end. Full CRUD comes next.
 export default function ProjectsPage() {
-  const { data, error, isLoading } = useQuery({
-    queryKey: ['projects'],
-    queryFn: async () => {
-      const { data, error } = await supabase.from('projects').select('id, name, created_at').order('created_at')
-      if (error) throw error
-      return data
-    },
-  })
+  const { data: lib, error, isLoading } = useLibrary()
+  const [dialog, setDialog] = useState<'project' | 'set' | null>(null)
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold mb-4">Projects</h1>
+      <PageHeader
+        title="Projects"
+        actions={
+          <>
+            <Button onClick={() => setDialog('set')}>+ New set</Button>
+            <Button variant="primary" onClick={() => setDialog('project')}>+ New project</Button>
+          </>
+        }
+      />
       {isLoading && <p className="text-neutral-400">Loading…</p>}
-      {error && <p className="text-red-400">{(error as Error).message}</p>}
-      {data && data.length === 0 && <p className="text-neutral-400">No projects yet.</p>}
-      <ul className="space-y-2">
-        {data?.map((p) => <li key={p.id}>{p.name}</li>)}
-      </ul>
+      <ErrorText>{error?.message}</ErrorText>
+      {lib && lib.projects.length === 0 && (
+        <EmptyState>
+          No projects yet. Create a project, or jump straight to <b>New set</b> to add a folder of photos —
+          you can create its album and project along the way.
+        </EmptyState>
+      )}
+      {lib && (
+        <CardGrid>
+          {lib.projects.map((p) => {
+            const albums = lib.albums.filter((a) => a.project_id === p.id)
+            return (
+              <Card
+                key={p.id}
+                to={`/projects/${p.id}`}
+                title={p.name}
+                cover={projectCover(p, lib.albums, lib.sets)}
+                meta={`${plural(albums.length, 'album')} · ${formatDate(p.created_at)}`}
+              />
+            )
+          })}
+        </CardGrid>
+      )}
+      {dialog === 'project' && <NewProjectDialog onClose={() => setDialog(null)} />}
+      {dialog === 'set' && <NewSetDialog onClose={() => setDialog(null)} />}
     </div>
   )
 }

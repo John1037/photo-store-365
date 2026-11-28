@@ -1,32 +1,41 @@
-# React + TypeScript + Vite
+# Photo Store 365
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Photo viewer and organiser. Hierarchy: **Project → Album → Set → Photos**.
+A set is (for now) a local folder of images.
 
-Currently, two official plugins are available:
+Stack: Vite + React + TypeScript, Tailwind, TanStack Query, Supabase (auth + Postgres).
+Target hosting: Cloudflare Pages (static SPA; `public/_redirects` handles client routes).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Setup
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm install
+cp .env.example .env.local   # fill in the Supabase URL + publishable key
+npm run dev                  # http://localhost:5173
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Supabase auth: magic link. Site URL / redirect URL must include `http://localhost:5173`.
+
+## Database
+
+Migrations live in `supabase/migrations`. The CLI is linked to the remote project.
+
+```sh
+npx supabase migration new <name>   # create a migration
+npm run db:push                     # apply to the remote project
+npm run db:types                    # regenerate src/lib/database.types.ts
+```
+
+All tables have RLS: users only see their own rows. Child rows must belong to the same
+user as their parent (enforced by trigger).
+
+## Local folders
+
+Uses the File System Access API, so **Chrome or Edge** are required. Browsers never expose real
+paths: the folder you pick is stored as a handle in IndexedDB *on that device*, and the path text
+saved in Supabase is a label. On another device/browser a set shows its cached data and asks you to
+locate the folder again.
+
+- Supported formats: JPEG, PNG, WebP, GIF, AVIF, BMP. Top-level files only (no subfolders yet).
+- Scanning a set upserts one `photos` row per file and marks vanished files `missing`.
+- Thumbnails are generated in the browser and cached in IndexedDB.
