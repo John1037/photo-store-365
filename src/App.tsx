@@ -1,0 +1,36 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { AuthProvider, useAuth } from './lib/auth'
+import Layout from './components/Layout'
+import LoginPage from './pages/LoginPage'
+import ProjectsPage from './pages/ProjectsPage'
+
+const queryClient = new QueryClient()
+
+function AppRoutes() {
+  const { session, loading } = useAuth()
+  if (loading) return <div className="p-4 text-neutral-400">Loading…</div>
+  if (!session) return <LoginPage />
+
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<ProjectsPage />} />
+        {/* next: /projects/:id, /albums/:id, /sets/:id, slideshow */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  )
+}
+
+export default function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </AuthProvider>
+    </QueryClientProvider>
+  )
+}
