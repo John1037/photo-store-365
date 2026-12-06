@@ -12,6 +12,7 @@ import {
 } from '../lib/api'
 import { isFsSupported, pickFolder, saveSetHandle } from '../lib/folders'
 import { scanSet } from '../lib/scan'
+import { capitalizeWords } from '../lib/util'
 import { Button, ErrorText, Field, Modal, Select, TextArea, TextInput } from './ui'
 
 function errMsg(e: unknown) {
@@ -142,6 +143,8 @@ export function NewSetDialog({ albumId, onClose }: { albumId?: string; onClose: 
   const navigate = useNavigate()
   const { data: lib } = useLibrary()
   const [name, setName] = useState('')
+  const [nameEdited, setNameEdited] = useState(false)
+  const [capitalize, setCapitalize] = useState(true)
   const [description, setDescription] = useState('')
   const [path, setPath] = useState('')
   const [folder, setFolder] = useState<FileSystemDirectoryHandle>()
@@ -155,12 +158,20 @@ export function NewSetDialog({ albumId, onClose }: { albumId?: string; onClose: 
   const projectName = (id: string) => lib?.projects.find((p) => p.id === id)?.name ?? ''
   const albumOptions = (lib?.albums ?? []).map((a) => ({ id: a.id, name: `${a.name} — ${projectName(a.project_id)}` }))
 
+  const suggestName = (folderName: string, caps: boolean) => (caps ? capitalizeWords(folderName) : folderName)
+
+  function toggleCase() {
+    const caps = !capitalize
+    setCapitalize(caps)
+    if (folder && !nameEdited) setName(suggestName(folder.name, caps))
+  }
+
   async function choose() {
     setError('')
     try {
       const h = await pickFolder()
       setFolder(h)
-      if (!name) setName(h.name)
+      if (!nameEdited) setName(suggestName(h.name, capitalize))
       if (!path) setPath(h.name)
     } catch (err) {
       setError(errMsg(err))
@@ -219,7 +230,28 @@ export function NewSetDialog({ albumId, onClose }: { albumId?: string; onClose: 
         <Field label="Path" hint="Full folder path, for reference (browsers can’t read it automatically).">
           <TextInput required value={path} onChange={(e) => setPath(e.target.value)} placeholder="D:\Photos\2026\Wedding" />
         </Field>
-        <Field label="Set name"><TextInput required value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label="Set name">
+          <div className="relative">
+            <TextInput
+              required
+              className="pr-10"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value)
+                setNameEdited(e.target.value !== '')
+              }}
+            />
+            <button
+              type="button"
+              onClick={toggleCase}
+              title={capitalize ? 'Suggested name: Capitalised Words (click for exact folder name)' : 'Suggested name: exact folder name (click to capitalise words)'}
+              aria-label="Toggle suggested name capitalisation"
+              className="absolute inset-y-1 right-1 w-8 rounded bg-neutral-800 text-sm font-semibold text-neutral-200 hover:bg-neutral-700"
+            >
+              {capitalize ? 'A' : 'a'}
+            </button>
+          </div>
+        </Field>
         <Field label="Description"><TextArea value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
         <ParentPicker
           label="Album"

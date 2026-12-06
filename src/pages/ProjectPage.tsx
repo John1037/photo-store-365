@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { deleteRow, libraryKey, useLibrary } from '../lib/api'
 import { albumCover } from '../lib/covers'
+import { getLayout } from '../lib/display'
 import { formatDate, plural } from '../lib/util'
 import { Card, CardGrid } from '../components/Cards'
 import { EditDetailsDialog, NewAlbumDialog } from '../components/Dialogs'
@@ -19,6 +20,7 @@ export default function ProjectPage() {
   const project = lib.projects.find((p) => p.id === projectId)
   if (!project) return <EmptyState>Project not found.</EmptyState>
   const albums = lib.albums.filter((a) => a.project_id === project.id)
+  const layout = getLayout(project.settings)
 
   async function remove() {
     if (!confirm(`Delete project “${project!.name}” and all ${plural(albums.length, 'album')} in it?\nPhotos on disk are not touched.`)) return
@@ -37,6 +39,7 @@ export default function ProjectPage() {
           <>
             <Button onClick={() => setDialog('edit')}>Edit</Button>
             <Button variant="danger" onClick={remove}>Delete</Button>
+            <Button onClick={() => navigate(`/projects/${project.id}/settings`)}>⚙ Settings</Button>
             <Button variant="primary" onClick={() => setDialog('album')}>+ New album</Button>
           </>
         }
@@ -44,13 +47,14 @@ export default function ProjectPage() {
       {albums.length === 0 ? (
         <EmptyState>No albums in this project yet.</EmptyState>
       ) : (
-        <CardGrid>
+        <CardGrid layout={layout}>
           {albums.map((a) => {
             const sets = lib.sets.filter((s) => s.album_id === a.id)
             const photos = sets.reduce((n, s) => n + s.photo_count, 0)
             return (
               <Card
                 key={a.id}
+                layout={layout}
                 to={`/albums/${a.id}`}
                 title={a.name}
                 cover={albumCover(a, lib.sets)}

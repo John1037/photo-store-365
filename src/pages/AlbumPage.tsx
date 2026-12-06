@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { deleteRow, libraryKey, useLibrary } from '../lib/api'
 import { setCover } from '../lib/covers'
+import { getLayout } from '../lib/display'
 import { formatDate, plural } from '../lib/util'
 import { Card, CardGrid } from '../components/Cards'
 import { EditDetailsDialog, NewSetDialog } from '../components/Dialogs'
@@ -20,6 +21,7 @@ export default function AlbumPage() {
   if (!album) return <EmptyState>Album not found.</EmptyState>
   const project = lib.projects.find((p) => p.id === album.project_id)
   const sets = lib.sets.filter((s) => s.album_id === album.id)
+  const layout = getLayout(album.settings)
 
   async function remove() {
     if (!confirm(`Delete album “${album!.name}” and its ${plural(sets.length, 'set')}?\nPhotos on disk are not touched.`)) return
@@ -44,6 +46,7 @@ export default function AlbumPage() {
           <>
             <Button onClick={() => setDialog('edit')}>Edit</Button>
             <Button variant="danger" onClick={remove}>Delete</Button>
+            <Button onClick={() => navigate(`/albums/${album.id}/settings`)}>⚙ Settings</Button>
             <Button variant="primary" onClick={() => setDialog('set')}>+ New set</Button>
           </>
         }
@@ -51,10 +54,11 @@ export default function AlbumPage() {
       {sets.length === 0 ? (
         <EmptyState>No sets in this album yet. Add one by choosing a folder of photos.</EmptyState>
       ) : (
-        <CardGrid>
+        <CardGrid layout={layout}>
           {sets.map((s) => (
             <Card
               key={s.id}
+              layout={layout}
               to={`/sets/${s.id}`}
               title={s.name}
               cover={setCover(s)}

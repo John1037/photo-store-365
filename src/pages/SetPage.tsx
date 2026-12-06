@@ -3,25 +3,14 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { deleteRow, libraryKey, photosKey, setSetCover, useLibrary, usePhotos, type Photo } from '../lib/api'
 import { removeSetHandle } from '../lib/folders'
-import { useSetFolder, useThumbUrl } from '../lib/hooks'
+import { useSetFolder } from '../lib/hooks'
+import { getLayout } from '../lib/display'
+import { PhotoGrid, PhotoTile } from '../components/PhotoTile'
 import { scanSet } from '../lib/scan'
 import { formatDate, plural } from '../lib/util'
 import Lightbox from '../components/Lightbox'
 import { EditDetailsDialog } from '../components/Dialogs'
 import { Button, Crumbs, EmptyState, ErrorText, PageHeader } from '../components/ui'
-
-function Thumb({ setId, photo, dir, onOpen }: { setId: string; photo: Photo; dir?: FileSystemDirectoryHandle; onOpen: () => void }) {
-  const url = useThumbUrl(setId, photo, dir)
-  return (
-    <button
-      onClick={onOpen}
-      className="aspect-square overflow-hidden rounded-md bg-neutral-800 outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
-      title={photo.relative_path}
-    >
-      {url && <img src={url} alt={photo.relative_path} loading="lazy" className="h-full w-full object-cover transition hover:scale-105" />}
-    </button>
-  )
-}
 
 export default function SetPage() {
   const { setId = '' } = useParams()
@@ -41,6 +30,7 @@ export default function SetPage() {
   const album = lib.albums.find((a) => a.id === set.album_id)
   const project = album && lib.projects.find((p) => p.id === album.project_id)
   const list = photos.data ?? []
+  const layout = getLayout(set.settings)
 
   const refresh = () =>
     Promise.all([qc.invalidateQueries({ queryKey: photosKey(setId) }), qc.invalidateQueries({ queryKey: libraryKey })])
@@ -107,6 +97,7 @@ export default function SetPage() {
           <>
             <Button onClick={() => setEditing(true)}>Edit</Button>
             <Button variant="danger" onClick={remove}>Delete</Button>
+            <Button onClick={() => navigate(`/sets/${setId}/settings`)}>⚙ Settings</Button>
             <Button variant="primary" disabled={!list.length} onClick={() => open(0, true)}>▶ Slideshow</Button>
           </>
         }
@@ -141,11 +132,18 @@ export default function SetPage() {
       ) : list.length === 0 ? (
         <EmptyState>No photos found. Make sure the folder contains JPEG, PNG, WebP, GIF or AVIF files, then rescan.</EmptyState>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
+        <PhotoGrid layout={layout}>
           {list.map((p, i) => (
-            <Thumb key={p.id} setId={setId} photo={p} dir={folder.status === 'granted' ? folder.handle : undefined} onOpen={() => open(i)} />
+            <PhotoTile
+              key={p.id}
+              setId={setId}
+              photo={p}
+              layout={layout}
+              dir={folder.status === 'granted' ? folder.handle : undefined}
+              onOpen={() => open(i)}
+            />
           ))}
-        </div>
+        </PhotoGrid>
       )}
 
       {lightbox && folder.handle && (

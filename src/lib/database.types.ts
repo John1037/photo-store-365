@@ -45,20 +45,25 @@ export type Database = {
           created_at: string
           description: string | null
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           name: string
           project_id: string
+          settings: NonNullable<Json>
+          settings_custom: boolean
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cover_set_id?: string | null
           created_at?: string
           description?: string | null
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name: string
           project_id: string
+          settings?: NonNullable<Json>
+          settings_custom?: boolean
           updated_at?: string
           user_id?: string
         }
@@ -67,9 +72,11 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name?: string
           project_id?: string
+          settings?: NonNullable<Json>
+          settings_custom?: boolean
           updated_at?: string
           user_id?: string
         }
@@ -98,7 +105,7 @@ export type Database = {
           file_size: number | null
           height: number | null
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           mime_type: string | null
           missing: boolean
           rating: number | null
@@ -110,6 +117,7 @@ export type Database = {
           user_id: string
           width: number | null
         }
+        ComputedFields: never
         Insert: {
           caption?: string | null
           created_at?: string
@@ -117,7 +125,7 @@ export type Database = {
           file_size?: number | null
           height?: number | null
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           mime_type?: string | null
           missing?: boolean
           rating?: number | null
@@ -136,7 +144,7 @@ export type Database = {
           file_size?: number | null
           height?: number | null
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           mime_type?: string | null
           missing?: boolean
           rating?: number | null
@@ -164,18 +172,21 @@ export type Database = {
           created_at: string
           description: string | null
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           name: string
+          settings: NonNullable<Json>
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cover_set_id?: string | null
           created_at?: string
           description?: string | null
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name: string
+          settings?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -184,8 +195,9 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name?: string
+          settings?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -208,15 +220,18 @@ export type Database = {
           id: string
           include_subfolders: boolean
           last_scanned_at: string | null
-          metadata: Json
+          metadata: NonNullable<Json>
           name: string
           photo_count: number
-          source_config: Json
+          settings: NonNullable<Json>
+          settings_custom: boolean
+          source_config: NonNullable<Json>
           source_label: string
           source_type: string
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           album_id: string
           cover_photo_id?: string | null
@@ -225,10 +240,12 @@ export type Database = {
           id?: string
           include_subfolders?: boolean
           last_scanned_at?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name: string
           photo_count?: number
-          source_config?: Json
+          settings?: NonNullable<Json>
+          settings_custom?: boolean
+          source_config?: NonNullable<Json>
           source_label: string
           source_type?: string
           updated_at?: string
@@ -242,10 +259,12 @@ export type Database = {
           id?: string
           include_subfolders?: boolean
           last_scanned_at?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name?: string
           photo_count?: number
-          source_config?: Json
+          settings?: NonNullable<Json>
+          settings_custom?: boolean
+          source_config?: NonNullable<Json>
           source_label?: string
           source_type?: string
           updated_at?: string
@@ -267,6 +286,31 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      user_settings: {
+        Row: {
+          album_cascade: string
+          created_at: string
+          project_cascade: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          album_cascade?: string
+          created_at?: string
+          project_cascade?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          album_cascade?: string
+          created_at?: string
+          project_cascade?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
     }
     Views: {

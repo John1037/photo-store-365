@@ -24,7 +24,9 @@ export function Button({
 const fieldCls =
   'w-full rounded-md border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-sky-500'
 
-export const TextInput = (props: InputHTMLAttributes<HTMLInputElement>) => <input {...props} className={fieldCls} />
+export const TextInput = ({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) => (
+  <input {...props} className={`${fieldCls} ${className}`} />
+)
 export const TextArea = (props: TextareaHTMLAttributes<HTMLTextAreaElement>) => (
   <textarea rows={2} {...props} className={fieldCls} />
 )

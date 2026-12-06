@@ -7,6 +7,8 @@ import ProjectsPage from './pages/ProjectsPage'
 import ProjectPage from './pages/ProjectPage'
 import AlbumPage from './pages/AlbumPage'
 import SetPage from './pages/SetPage'
+import AccountPage from './pages/AccountPage'
+import DisplaySettingsPage from './pages/DisplaySettingsPage'
 
 const queryClient = new QueryClient()
 
@@ -22,6 +24,10 @@ function AppRoutes() {
         <Route path="projects/:projectId" element={<ProjectPage />} />
         <Route path="albums/:albumId" element={<AlbumPage />} />
         <Route path="sets/:setId" element={<SetPage />} />
+        <Route path="projects/:projectId/settings" element={<DisplaySettingsPage key="project" kind="project" />} />
+        <Route path="albums/:albumId/settings" element={<DisplaySettingsPage key="album" kind="album" />} />
+        <Route path="sets/:setId/settings" element={<DisplaySettingsPage key="set" kind="set" />} />
+        <Route path="account" element={<AccountPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
