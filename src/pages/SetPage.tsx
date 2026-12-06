@@ -6,6 +6,7 @@ import { removeSetHandle } from '../lib/folders'
 import { useSetFolder } from '../lib/hooks'
 import { getLayout, parseCrops, type HeroCrops } from '../lib/display'
 import HeroEditor from '../components/HeroEditor'
+import { albumCover } from '../lib/covers'
 import { PhotoGrid, PhotoTile } from '../components/PhotoTile'
 import { scanSet } from '../lib/scan'
 import { formatDate, plural } from '../lib/util'
@@ -197,7 +198,12 @@ export default function SetPage() {
           dir={folder.handle}
           initialCrops={heroPhoto.id === set.cover_photo_id ? parseCrops(set.cover_crops) : {}}
           initialLayout={albumLayout ?? 'square-crop'}
-          parentLayout={albumLayout}
+          usage={[
+            ...(albumLayout ? [{ where: 'Album page cards', layout: albumLayout }] : []),
+            ...(project && album && albumCover(album, lib.sets)?.setId === set.id
+              ? [{ where: 'Project page cards (this set is the album hero)', layout: getLayout(project.settings) }]
+              : []),
+          ]}
           onSave={(crops) => saveHero(heroPhoto, crops)}
           onClose={() => setHeroPhoto(null)}
         />

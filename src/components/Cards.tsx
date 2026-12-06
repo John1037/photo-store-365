@@ -2,12 +2,12 @@ import { Link } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { useThumbUrl } from '../lib/hooks'
 import type { CoverRef } from '../lib/covers'
-import { CARD_MIN_WIDTH, DEFAULT_SET_LAYOUT, LAYOUT_ASPECT, LAYOUT_CLASSES, cropStyle, type SetLayout } from '../lib/display'
+import { CARD_MIN_WIDTH, DEFAULT_SET_LAYOUT, LAYOUT_ASPECT, LAYOUT_CLASSES, cropStyle, resolveCrop, type SetLayout } from '../lib/display'
 
 export function CoverImage({ cover, layout = DEFAULT_SET_LAYOUT }: { cover: CoverRef; layout?: SetLayout }) {
   const url = useThumbUrl(cover?.setId ?? '', cover?.photo ?? null)
   const cls = LAYOUT_CLASSES[layout]
-  const crop = cover?.crops[layout]
+  const crop = cover ? resolveCrop(cover.crops, layout) : undefined
   return (
     <div className={`relative flex items-center justify-center overflow-hidden bg-neutral-800 ${cls.tile}`}>
       {url && crop ? (
@@ -31,18 +31,23 @@ export function Card({
   cover,
   meta,
   layout,
+  starred = false,
 }: {
   to?: string
   title: string
   cover: CoverRef
   meta: ReactNode
   layout?: SetLayout
+  starred?: boolean
 }) {
   const body = (
     <>
       <CoverImage cover={cover} layout={layout} />
       <div className="p-3">
-        <h3 className="truncate font-medium group-hover:text-sky-400">{title}</h3>
+        <h3 className="truncate font-medium group-hover:text-sky-400">
+          {starred && <span className="mr-1 text-amber-300" title="Supplies the hero image">★</span>}
+          {title}
+        </h3>
         <div className="mt-0.5 text-xs text-neutral-400">{meta}</div>
       </div>
     </>

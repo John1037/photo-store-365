@@ -61,6 +61,37 @@ export function defaultCrop(layout: SetLayout, ar: number): HeroCrop {
   return { cx: 0.5, cy: 0.5, w, ar }
 }
 
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+
+/** True if the frame (of aspect `a`) lies entirely inside the image. */
+function frameInside(c: HeroCrop, a: number) {
+  const eps = 1e-3
+  const hw = c.w / 2
+  const hh = (c.w * c.ar) / a / 2
+  return c.cx - hw >= -eps && c.cx + hw <= 1 + eps && c.cy - hh >= -eps && c.cy + hh <= 1 + eps
+}
+
+/**
+ * Framing to use for `layout`: the user's framing for that shape if set, otherwise
+ * derived from a framing they made for another shape (same centre, area-preserving
+ * zoom; kept inside the image if the source was). Undefined = automatic framing.
+ */
+export function resolveCrop(crops: HeroCrops, layout: SetLayout): HeroCrop | undefined {
+  if (crops[layout]) return crops[layout]
+  const at = LAYOUT_ASPECT[layout]
+  const custom = SET_LAYOUTS.flatMap((l) => (crops[l.value] ? [[l.value, crops[l.value]!] as const] : []))
+  const source = custom.find(([l]) => LAYOUT_ASPECT[l] === at) ?? custom[0]
+  if (!source) return undefined
+  const [sl, c] = source
+  const as = LAYOUT_ASPECT[sl]
+  const w = c.w * Math.sqrt(at / as)
+  if (!frameInside(c, as)) return { ...c, w }
+  const wIn = Math.min(w, coverW(at, c.ar))
+  const hw = wIn / 2
+  const hh = (wIn * c.ar) / at / 2
+  return { ...c, w: wIn, cx: clamp(c.cx, hw, 1 - hw), cy: clamp(c.cy, hh, 1 - hh) }
+}
+
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
 export function parseCrops(json: Json | undefined): HeroCrops {

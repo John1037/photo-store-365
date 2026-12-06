@@ -7,6 +7,7 @@ import {
   containW,
   coverW,
   defaultCrop,
+  resolveCrop,
   type HeroCrop,
   type HeroCrops,
   type SetLayout,
@@ -28,7 +29,7 @@ export default function HeroEditor({
   dir,
   initialCrops,
   initialLayout,
-  parentLayout,
+  usage = [],
   onSave,
   onClose,
 }: {
@@ -36,7 +37,8 @@ export default function HeroEditor({
   dir: FileSystemDirectoryHandle
   initialCrops: HeroCrops
   initialLayout: SetLayout
-  parentLayout?: SetLayout
+  /** Where this hero appears and in which card shape, shown as a framing hint. */
+  usage?: { where: string; layout: SetLayout }[]
   onSave: (crops: HeroCrops) => Promise<void>
   onClose: () => void
 }) {
@@ -78,8 +80,12 @@ export default function HeroEditor({
   }, [])
 
   const a = LAYOUT_ASPECT[layout]
-  const cropFor = (l: SetLayout): HeroCrop | undefined =>
-    ar ? (crops[l] ? { ...crops[l]!, ar } : defaultCrop(l, ar)) : undefined
+  // Same resolution as the cards: own framing, else derived from another shape's, else automatic.
+  const cropFor = (l: SetLayout): HeroCrop | undefined => {
+    if (!ar) return undefined
+    const resolved = resolveCrop(crops, l)
+    return resolved ? { ...resolved, ar } : defaultCrop(l, ar)
+  }
   const crop = cropFor(layout)
   const limits = (l: SetLayout, locked: boolean) => {
     const la = LAYOUT_ASPECT[l]
@@ -275,8 +281,13 @@ export default function HeroEditor({
           </label>
           <p className="text-xs text-neutral-500">
             Drag to position, scroll or use the slider to zoom. Each shape is framed separately; shapes marked
-            <span className="text-amber-300"> • </span>are customised, others use automatic framing.
-            {parentLayout && <> This album currently shows <b>{TAB_LABEL[parentLayout]}</b> cards.</>}
+            <span className="text-amber-300"> • </span>are customised; others follow your customised framing (or
+            automatic framing if none).
+            {usage.map((u) => (
+              <span key={u.where} className="block">
+                {u.where}: <b>{TAB_LABEL[u.layout]}</b>
+              </span>
+            ))}
           </p>
           <ErrorText>{error}</ErrorText>
           <div className="flex justify-end gap-2">

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { deleteRow, libraryKey, useLibrary } from '../lib/api'
-import { setCover } from '../lib/covers'
+import { deleteRow, libraryKey, setAlbumHero, useLibrary } from '../lib/api'
+import { albumCover, autoAlbumCover, setCover } from '../lib/covers'
+import HeroPickerDialog from '../components/HeroPickerDialog'
 import { getLayout } from '../lib/display'
 import { formatDate, plural } from '../lib/util'
 import { Card, CardGrid } from '../components/Cards'
@@ -14,7 +15,7 @@ export default function AlbumPage() {
   const { data: lib, isLoading } = useLibrary()
   const qc = useQueryClient()
   const navigate = useNavigate()
-  const [dialog, setDialog] = useState<'set' | 'edit' | null>(null)
+  const [dialog, setDialog] = useState<'set' | 'edit' | 'hero' | null>(null)
 
   if (isLoading || !lib) return <p className="text-neutral-400">Loading…</p>
   const album = lib.albums.find((a) => a.id === albumId)
@@ -22,6 +23,7 @@ export default function AlbumPage() {
   const project = lib.projects.find((p) => p.id === album.project_id)
   const sets = lib.sets.filter((s) => s.album_id === album.id)
   const layout = getLayout(album.settings)
+  const heroSetId = albumCover(album, lib.sets)?.setId
 
   async function remove() {
     if (!confirm(`Delete album “${album!.name}” and its ${plural(sets.length, 'set')}?\nPhotos on disk are not touched.`)) return
@@ -47,6 +49,7 @@ export default function AlbumPage() {
             <Button onClick={() => setDialog('edit')}>Edit</Button>
             <Button variant="danger" onClick={remove}>Delete</Button>
             <Button onClick={() => navigate(`/albums/${album.id}/settings`)}>⚙ Settings</Button>
+            <Button onClick={() => setDialog('hero')} disabled={!sets.some((s) => s.cover)}>★ Hero image</Button>
             <Button variant="primary" onClick={() => setDialog('set')}>+ New set</Button>
           </>
         }
@@ -63,9 +66,27 @@ export default function AlbumPage() {
               title={s.name}
               cover={setCover(s)}
               meta={`${plural(s.photo_count, 'photo')} · ${formatDate(s.created_at)}`}
+              starred={s.id === heroSetId}
             />
           ))}
         </CardGrid>
+      )}
+      {dialog === 'hero' && (
+        <HeroPickerDialog
+          title="Album hero image"
+          intro={`Choose which set’s hero image represents “${album.name}”.`}
+          options={sets.filter((s) => s.cover).map((s) => ({ id: s.id, label: s.name, cover: setCover(s) }))}
+          currentId={album.cover_set_id}
+          autoCover={autoAlbumCover(album, lib.sets)}
+          autoLabel="First set with a hero"
+          layout={getLayout(project?.settings)}
+          layoutWhere="the project page"
+          onChoose={async (id) => {
+            await setAlbumHero(album.id, id)
+            await qc.invalidateQueries({ queryKey: libraryKey })
+          }}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog === 'set' && <NewSetDialog albumId={album.id} onClose={() => setDialog(null)} />}
       {dialog === 'edit' && <EditDetailsDialog table="albums" row={album} onClose={() => setDialog(null)} />}

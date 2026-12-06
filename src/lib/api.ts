@@ -82,6 +82,16 @@ export async function deleteRow(table: Editable, id: string) {
   check(await supabase.from(table).delete().eq('id', id).select('id'))
 }
 
+/** Album hero = one of its sets' heroes; null = automatic. */
+export async function setAlbumHero(albumId: string, setId: string | null) {
+  check(await supabase.from('albums').update({ cover_set_id: setId }).eq('id', albumId).select('id'))
+}
+
+/** Project hero = one of its albums' heroes; null = automatic. */
+export async function setProjectHero(projectId: string, albumId: string | null) {
+  check(await supabase.from('projects').update({ cover_album_id: albumId }).eq('id', projectId).select('id'))
+}
+
 /** Set the hero source photo. Framing is per photo, so it is replaced (or cleared). */
 export async function setSetCover(setId: string, photoId: string, crops: Record<string, Json> = {}) {
   check(await supabase.from('sets').update({ cover_photo_id: photoId, cover_crops: crops }).eq('id', setId).select('id'))

@@ -168,6 +168,7 @@ export type Database = {
       }
       projects: {
         Row: {
+          cover_album_id: string | null
           cover_set_id: string | null
           created_at: string
           description: string | null
@@ -180,6 +181,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          cover_album_id?: string | null
           cover_set_id?: string | null
           created_at?: string
           description?: string | null
@@ -191,6 +193,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          cover_album_id?: string | null
           cover_set_id?: string | null
           created_at?: string
           description?: string | null
@@ -202,6 +205,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "projects_cover_album_id_fkey"
+            columns: ["cover_album_id"]
+            isOneToOne: false
+            referencedRelation: "albums"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "projects_cover_set_fk"
             columns: ["cover_set_id"]
