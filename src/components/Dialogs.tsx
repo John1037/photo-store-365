@@ -10,9 +10,9 @@ import {
   updateDetails,
   useLibrary,
 } from '../lib/api'
-import { isFsSupported, pickFolder, saveSetHandle } from '../lib/folders'
+import { isFsSupported, joinPathLabel, listImageFiles, listSubfolders, pickFolder, saveSetHandle } from '../lib/folders'
 import { scanSet } from '../lib/scan'
-import { capitalizeWords } from '../lib/util'
+import { capitalizeWords, plural } from '../lib/util'
 import { Button, ErrorText, Field, Modal, Select, TextArea, TextInput } from './ui'
 
 function errMsg(e: unknown) {
@@ -91,36 +91,187 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
   )
 }
 
+const suggestName = (folderName: string, caps: boolean) => (caps ? capitalizeWords(folderName) : folderName)
+
+/** Text input with an A/a toggle: capitalised vs exact folder-name suggestions. */
+function SuggestedNameInput({
+  value,
+  onChange,
+  capitalize,
+  onToggle,
+  autoFocus,
+}: {
+  value: string
+  onChange: (v: string) => void
+  capitalize: boolean
+  onToggle: () => void
+  autoFocus?: boolean
+}) {
+  return (
+    <div className="relative">
+      <TextInput required autoFocus={autoFocus} className="pr-10" value={value} onChange={(e) => onChange(e.target.value)} />
+      <button
+        type="button"
+        onClick={onToggle}
+        title={capitalize ? 'Suggested names: Capitalised Words (click for exact folder names)' : 'Suggested names: exact folder names (click to capitalise words)'}
+        aria-label="Toggle suggested name capitalisation"
+        className="absolute inset-y-1 right-1 w-8 rounded bg-neutral-800 text-sm font-semibold text-neutral-200 hover:bg-neutral-700"
+      >
+        {capitalize ? 'A' : 'a'}
+      </button>
+    </div>
+  )
+}
+
+type SubfolderRow = { handle: FileSystemDirectoryHandle; imageCount: number; selected: boolean }
+
 export function NewAlbumDialog({ projectId, onClose }: { projectId?: string; onClose: () => void }) {
   const qc = useQueryClient()
   const navigate = useNavigate()
   const { data: lib } = useLibrary()
   const [name, setName] = useState('')
+  const [nameEdited, setNameEdited] = useState(false)
+  const [capitalize, setCapitalize] = useState(true)
   const [description, setDescription] = useState('')
   const [project, setProject] = useState(projectId ?? (lib?.projects.length ? '' : NEW_OPTION))
   const [newProject, setNewProject] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [folder, setFolder] = useState<FileSystemDirectoryHandle>()
+  const [path, setPath] = useState('')
+  const [subfolders, setSubfolders] = useState<SubfolderRow[]>()
+  const [progress, setProgress] = useState<string>()
   const [error, setError] = useState('')
+  const [failedAlbumId, setFailedAlbumId] = useState<string>()
 
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    setBusy(true)
+  const selected = subfolders?.filter((s) => s.selected) ?? []
+
+  function toggleCase() {
+    const caps = !capitalize
+    setCapitalize(caps)
+    if (folder && !nameEdited) setName(suggestName(folder.name, caps))
+  }
+
+  async function choose() {
+    setError('')
     try {
-      const pid = project === NEW_OPTION ? (await createProject({ name: newProject.trim() })).id : project
-      const a = await createAlbum({ project_id: pid, name: name.trim(), description: description.trim() || null })
-      await qc.invalidateQueries({ queryKey: libraryKey })
-      navigate(`/albums/${a.id}`)
-      onClose()
+      const h = await pickFolder()
+      setFolder(h)
+      setSubfolders(undefined)
+      if (!nameEdited) setName(suggestName(h.name, capitalize))
+      if (!path) setPath(h.name)
+      setProgress('Reading subfolders…')
+      const dirs = await listSubfolders(h)
+      const rows = await Promise.all(
+        dirs.map(async (d) => {
+          const imageCount = (await listImageFiles(d)).length
+          return { handle: d, imageCount, selected: imageCount > 0 }
+        }),
+      )
+      setSubfolders(rows)
     } catch (err) {
       setError(errMsg(err))
-      setBusy(false)
+    } finally {
+      setProgress(undefined)
     }
   }
 
+  function clearFolder() {
+    setFolder(undefined)
+    setSubfolders(undefined)
+  }
+
+  const toggleRow = (i: number) =>
+    setSubfolders((rows) => rows?.map((r, j) => (j === i ? { ...r, selected: !r.selected } : r)))
+  const setAll = (on: boolean) => setSubfolders((rows) => rows?.map((r) => ({ ...r, selected: on })))
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+    setProgress('Saving…')
+    const failures: string[] = []
+    let albumId: string | undefined
+    try {
+      const pid = project === NEW_OPTION ? (await createProject({ name: newProject.trim() })).id : project
+      albumId = (await createAlbum({ project_id: pid, name: name.trim(), description: description.trim() || null })).id
+
+      for (const [i, row] of selected.entries()) {
+        const setTitle = suggestName(row.handle.name, capitalize)
+        const label = `Set ${i + 1}/${selected.length} “${setTitle}”`
+        setProgress(`${label}: creating…`)
+        try {
+          const s = await createSet({
+            album_id: albumId,
+            name: setTitle,
+            source_label: joinPathLabel(path || folder!.name, row.handle.name),
+          })
+          await saveSetHandle(s.id, row.handle)
+          await scanSet(s.id, row.handle, (d, t) => setProgress(`${label}: scanning ${d}/${t}…`))
+        } catch (err) {
+          failures.push(`${setTitle}: ${errMsg(err)}`)
+        }
+      }
+
+      await qc.invalidateQueries({ queryKey: libraryKey })
+      if (failures.length) {
+        setError(`Album created, but ${plural(failures.length, 'set')} failed:\n${failures.join('\n')}`)
+        setFailedAlbumId(albumId)
+        setProgress(undefined)
+        return
+      }
+      navigate(`/albums/${albumId}`)
+      onClose()
+    } catch (err) {
+      setError(errMsg(err))
+      setProgress(undefined)
+      if (albumId) {
+        await qc.invalidateQueries({ queryKey: libraryKey })
+        setFailedAlbumId(albumId)
+      }
+    }
+  }
+
+  const busy = progress !== undefined
+
+  if (failedAlbumId) {
+    return (
+      <Modal title="New album" onClose={onClose}>
+        <p className="whitespace-pre-line text-sm text-red-400">{error}</p>
+        <div className="flex justify-end gap-2 pt-4">
+          <Button onClick={onClose}>Close</Button>
+          <Button variant="primary" onClick={() => { navigate(`/albums/${failedAlbumId}`); onClose() }}>Go to album</Button>
+        </div>
+      </Modal>
+    )
+  }
+
   return (
-    <Modal title="New album" onClose={onClose}>
+    <Modal title="New album" onClose={busy ? () => {} : onClose}>
       <form onSubmit={submit} className="space-y-3">
-        <Field label="Name"><TextInput required autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        {isFsSupported() && (
+          <Field label="Folder (optional)" hint="Each subfolder with photos becomes a set in this album.">
+            <div className="flex items-center gap-2">
+              <Button onClick={choose} disabled={busy}>{folder ? 'Change…' : 'Choose folder…'}</Button>
+              <span className="min-w-0 flex-1 truncate text-sm text-neutral-400">{folder?.name ?? 'No folder — create an empty album'}</span>
+              {folder && <Button onClick={clearFolder} disabled={busy}>Clear</Button>}
+            </div>
+          </Field>
+        )}
+        {folder && (
+          <Field label="Path" hint="Full path of this folder, for reference. Each set’s path is this plus its subfolder name.">
+            <TextInput required value={path} onChange={(e) => setPath(e.target.value)} placeholder="D:\Photos\2026\Wedding" />
+          </Field>
+        )}
+        <Field label="Album name">
+          <SuggestedNameInput
+            autoFocus
+            value={name}
+            capitalize={capitalize}
+            onToggle={toggleCase}
+            onChange={(v) => {
+              setName(v)
+              setNameEdited(v !== '')
+            }}
+          />
+        </Field>
         <Field label="Description"><TextArea value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
         <ParentPicker
           label="Project"
@@ -131,8 +282,50 @@ export function NewAlbumDialog({ projectId, onClose }: { projectId?: string; onC
           onNewName={setNewProject}
           newLabel="New project name"
         />
+
+        {subfolders && (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-neutral-300">
+                Sets to create <span className="text-neutral-500">({selected.length} of {subfolders.length})</span>
+              </span>
+              {subfolders.length > 0 && (
+                <span className="flex gap-2 text-xs">
+                  <button type="button" className="text-sky-400 hover:underline" onClick={() => setAll(true)} disabled={busy}>All</button>
+                  <button type="button" className="text-sky-400 hover:underline" onClick={() => setAll(false)} disabled={busy}>None</button>
+                </span>
+              )}
+            </div>
+            {subfolders.length === 0 ? (
+              <p className="text-sm text-amber-400">This folder has no subfolders. The album will be created empty.</p>
+            ) : (
+              <ul className="max-h-56 divide-y divide-neutral-800 overflow-y-auto rounded-md border border-neutral-800">
+                {subfolders.map((r, i) => (
+                  <li key={r.handle.name}>
+                    <label className="flex cursor-pointer items-center gap-2 px-2 py-1.5 text-sm hover:bg-neutral-800/60">
+                      <input type="checkbox" className="accent-sky-500" checked={r.selected} disabled={busy} onChange={() => toggleRow(i)} />
+                      <span className="min-w-0 flex-1 truncate">{suggestName(r.handle.name, capitalize)}</span>
+                      <span className={`shrink-0 text-xs ${r.imageCount ? 'text-neutral-400' : 'text-amber-500'}`}>
+                        {r.imageCount ? plural(r.imageCount, 'photo') : 'no photos'}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="text-xs text-neutral-500">
+              Only photos directly inside each subfolder are included; deeper folders and photos in the top folder are ignored.
+            </p>
+          </div>
+        )}
+
         <ErrorText>{error}</ErrorText>
-        <Actions busy={busy} label="Create album" onCancel={onClose} />
+        {progress && <p className="text-sm text-sky-400">{progress}</p>}
+        <Actions
+          busy={busy}
+          label={selected.length ? `Create album + ${plural(selected.length, 'set')}` : 'Create album'}
+          onCancel={onClose}
+        />
       </form>
     </Modal>
   )
@@ -157,8 +350,6 @@ export function NewSetDialog({ albumId, onClose }: { albumId?: string; onClose: 
 
   const projectName = (id: string) => lib?.projects.find((p) => p.id === id)?.name ?? ''
   const albumOptions = (lib?.albums ?? []).map((a) => ({ id: a.id, name: `${a.name} — ${projectName(a.project_id)}` }))
-
-  const suggestName = (folderName: string, caps: boolean) => (caps ? capitalizeWords(folderName) : folderName)
 
   function toggleCase() {
     const caps = !capitalize
@@ -231,26 +422,15 @@ export function NewSetDialog({ albumId, onClose }: { albumId?: string; onClose: 
           <TextInput required value={path} onChange={(e) => setPath(e.target.value)} placeholder="D:\Photos\2026\Wedding" />
         </Field>
         <Field label="Set name">
-          <div className="relative">
-            <TextInput
-              required
-              className="pr-10"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value)
-                setNameEdited(e.target.value !== '')
-              }}
-            />
-            <button
-              type="button"
-              onClick={toggleCase}
-              title={capitalize ? 'Suggested name: Capitalised Words (click for exact folder name)' : 'Suggested name: exact folder name (click to capitalise words)'}
-              aria-label="Toggle suggested name capitalisation"
-              className="absolute inset-y-1 right-1 w-8 rounded bg-neutral-800 text-sm font-semibold text-neutral-200 hover:bg-neutral-700"
-            >
-              {capitalize ? 'A' : 'a'}
-            </button>
-          </div>
+          <SuggestedNameInput
+            value={name}
+            capitalize={capitalize}
+            onToggle={toggleCase}
+            onChange={(v) => {
+              setName(v)
+              setNameEdited(v !== '')
+            }}
+          />
         </Field>
         <Field label="Description"><TextArea value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
         <ParentPicker

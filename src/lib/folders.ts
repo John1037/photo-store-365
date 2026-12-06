@@ -56,6 +56,23 @@ export async function listImageFiles(dir: FileSystemDirectoryHandle) {
   return files.sort((a, b) => naturalCompare(a.name, b.name))
 }
 
+/** Immediate subfolders, naturally sorted by name. */
+export async function listSubfolders(dir: FileSystemDirectoryHandle) {
+  const dirs: FileSystemDirectoryHandle[] = []
+  for await (const entry of dir.values()) {
+    if (entry.kind === 'directory') dirs.push(entry as FileSystemDirectoryHandle)
+  }
+  return dirs.sort((a, b) => naturalCompare(a.name, b.name))
+}
+
+/** Join a display path with a child name, using the path's own separator. */
+export function joinPathLabel(parent: string, child: string) {
+  const p = parent.trim().replace(/[\\/]+$/, '')
+  if (!p) return child
+  const sep = p.includes('/') && !p.includes('\\') ? '/' : '\\'
+  return `${p}${sep}${child}`
+}
+
 export async function getPhotoFile(dir: FileSystemDirectoryHandle, relativePath: string) {
   const handle = await dir.getFileHandle(relativePath)
   return handle.getFile()
