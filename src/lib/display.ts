@@ -28,6 +28,65 @@ export const CARD_MIN_WIDTH: Record<SetLayout, number> = {
   'portrait-height': 180,
 }
 
+/** Frame aspect ratio (width / height) for each layout. */
+export const LAYOUT_ASPECT: Record<SetLayout, number> = {
+  'square-crop': 1,
+  'square-fit': 1,
+  'landscape-width': 4 / 3,
+  'portrait-height': 3 / 4,
+}
+
+// ---------------------------------------------------------------------------
+// Hero image framing. Resolution-independent:
+//   cx, cy  image point (0..1) at the centre of the frame
+//   w       frame width as a fraction of image width (smaller = zoomed in)
+//   ar      image aspect ratio (width / height)
+// ---------------------------------------------------------------------------
+export type HeroCrop = { cx: number; cy: number; w: number; ar: number }
+export type HeroCrops = Partial<Record<SetLayout, HeroCrop>>
+
+/** w at which the image exactly covers / exactly fits inside a frame of aspect `a`. */
+export const coverW = (a: number, ar: number) => Math.min(1, a / ar)
+export const containW = (a: number, ar: number) => Math.max(1, a / ar)
+
+/** Framing that reproduces the layout's automatic behaviour. */
+export function defaultCrop(layout: SetLayout, ar: number): HeroCrop {
+  const a = LAYOUT_ASPECT[layout]
+  const w = {
+    'square-crop': coverW(a, ar),
+    'square-fit': containW(a, ar),
+    'landscape-width': 1,
+    'portrait-height': a / ar,
+  }[layout]
+  return { cx: 0.5, cy: 0.5, w, ar }
+}
+
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+
+export function parseCrops(json: Json | undefined): HeroCrops {
+  const out: HeroCrops = {}
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return out
+  for (const l of SET_LAYOUTS) {
+    const c = json[l.value] as Record<string, unknown> | undefined
+    if (c && isNum(c.cx) && isNum(c.cy) && isNum(c.w) && isNum(c.ar) && c.w > 0 && c.ar > 0) {
+      out[l.value] = { cx: c.cx, cy: c.cy, w: c.w, ar: c.ar }
+    }
+  }
+  return out
+}
+
+/** CSS for an absolutely positioned <img> inside a relative box of aspect `a`. */
+export function cropStyle(crop: HeroCrop, a: number) {
+  const wPct = 100 / crop.w
+  return {
+    width: `${wPct}%`,
+    height: 'auto',
+    maxWidth: 'none',
+    left: `${50 - crop.cx * wPct}%`,
+    top: `${50 - (crop.cy * wPct * a) / crop.ar}%`,
+  } as const
+}
+
 export function getLayout(settings: Json | undefined): SetLayout {
   const value =
     settings && typeof settings === 'object' && !Array.isArray(settings) ? settings.layout : undefined

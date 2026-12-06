@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { deleteRow, libraryKey, photosKey, setSetCover, useLibrary, usePhotos, type Photo } from '../lib/api'
 import { removeSetHandle } from '../lib/folders'
 import { useSetFolder } from '../lib/hooks'
-import { getLayout } from '../lib/display'
+import { getLayout, parseCrops, type HeroCrops } from '../lib/display'
+import HeroEditor from '../components/HeroEditor'
 import { PhotoGrid, PhotoTile } from '../components/PhotoTile'
 import { scanSet } from '../lib/scan'
 import { formatDate, plural } from '../lib/util'
@@ -23,6 +24,15 @@ export default function SetPage() {
   const [error, setError] = useState('')
   const [lightbox, setLightbox] = useState<{ index: number; play: boolean } | null>(null)
   const [editing, setEditing] = useState(false)
+  const [pickingHero, setPickingHero] = useState(false)
+  const [heroPhoto, setHeroPhoto] = useState<Photo | null>(null)
+
+  useEffect(() => {
+    if (!pickingHero) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPickingHero(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [pickingHero])
 
   if (isLoading || !lib) return <p className="text-neutral-400">Loading…</p>
   const set = lib.sets.find((s) => s.id === setId)
@@ -78,7 +88,20 @@ export default function SetPage() {
     await qc.invalidateQueries({ queryKey: libraryKey })
   }
 
+  async function saveHero(photo: Photo, crops: HeroCrops) {
+    await setSetCover(setId, photo.id, crops)
+    await qc.invalidateQueries({ queryKey: libraryKey })
+    setHeroPhoto(null)
+  }
+
   const open = (index: number, play = false) => withFolder(() => setLightbox({ index, play }))
+  const startHeroPick = () => withFolder(() => setPickingHero(true))
+  const onTileClick = (photo: Photo, index: number) => {
+    if (!pickingHero) return open(index)
+    setPickingHero(false)
+    setHeroPhoto(photo)
+  }
+  const albumLayout = album ? getLayout(album.settings) : undefined
 
   return (
     <div>
@@ -109,6 +132,9 @@ export default function SetPage() {
           {formatDate(set.last_scanned_at)}
         </span>
         <span className="flex-1" />
+        {folder.status !== 'unsupported' && folder.status !== 'loading' && list.length > 0 && (
+          <Button onClick={startHeroPick} disabled={pickingHero}>★ Hero image</Button>
+        )}
         {folder.status === 'unsupported' && <span className="text-amber-400">Use Chrome or Edge to open local folders.</span>}
         {folder.status === 'none' && (
           <>
@@ -125,6 +151,12 @@ export default function SetPage() {
         )}
       </div>
       {scanning && <p className="mb-3 text-sm text-sky-400">{scanning}</p>}
+      {pickingHero && (
+        <div className="sticky top-0 z-20 mb-3 flex items-center gap-3 rounded-lg border border-amber-500/50 bg-amber-950/90 px-3 py-2 text-sm text-amber-200">
+          <span className="flex-1">Click a photo to use as the hero image.</span>
+          <Button onClick={() => setPickingHero(false)}>Cancel</Button>
+        </div>
+      )}
       <ErrorText>{error || photos.error?.message}</ErrorText>
 
       {photos.isLoading ? (
@@ -140,7 +172,9 @@ export default function SetPage() {
               photo={p}
               layout={layout}
               dir={folder.status === 'granted' ? folder.handle : undefined}
-              onOpen={() => open(i)}
+              onOpen={() => onTileClick(p, i)}
+              selecting={pickingHero}
+              isHero={p.id === set.cover_photo_id}
             />
           ))}
         </PhotoGrid>
@@ -155,6 +189,17 @@ export default function SetPage() {
           coverId={set.cover_photo_id}
           onSetCover={makeCover}
           onClose={() => setLightbox(null)}
+        />
+      )}
+      {heroPhoto && folder.handle && (
+        <HeroEditor
+          photo={heroPhoto}
+          dir={folder.handle}
+          initialCrops={heroPhoto.id === set.cover_photo_id ? parseCrops(set.cover_crops) : {}}
+          initialLayout={albumLayout ?? 'square-crop'}
+          parentLayout={albumLayout}
+          onSave={(crops) => saveHero(heroPhoto, crops)}
+          onClose={() => setHeroPhoto(null)}
         />
       )}
       {editing && <EditDetailsDialog table="sets" row={set} onClose={() => setEditing(false)} />}

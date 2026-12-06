@@ -2,14 +2,17 @@ import { Link } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { useThumbUrl } from '../lib/hooks'
 import type { CoverRef } from '../lib/covers'
-import { CARD_MIN_WIDTH, DEFAULT_SET_LAYOUT, LAYOUT_CLASSES, type SetLayout } from '../lib/display'
+import { CARD_MIN_WIDTH, DEFAULT_SET_LAYOUT, LAYOUT_ASPECT, LAYOUT_CLASSES, cropStyle, type SetLayout } from '../lib/display'
 
 export function CoverImage({ cover, layout = DEFAULT_SET_LAYOUT }: { cover: CoverRef; layout?: SetLayout }) {
   const url = useThumbUrl(cover?.setId ?? '', cover?.photo ?? null)
   const cls = LAYOUT_CLASSES[layout]
+  const crop = cover?.crops[layout]
   return (
-    <div className={`flex items-center justify-center overflow-hidden bg-neutral-800 ${cls.tile}`}>
-      {url ? (
+    <div className={`relative flex items-center justify-center overflow-hidden bg-neutral-800 ${cls.tile}`}>
+      {url && crop ? (
+        <img src={url} alt="" className="absolute" style={cropStyle(crop, LAYOUT_ASPECT[layout])} />
+      ) : url ? (
         <img src={url} alt="" className={cls.img} />
       ) : (
         <svg viewBox="0 0 24 24" className="h-10 w-10 text-neutral-600" fill="none" stroke="currentColor" strokeWidth="1.5">

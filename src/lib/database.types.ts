@@ -214,6 +214,7 @@ export type Database = {
       sets: {
         Row: {
           album_id: string
+          cover_crops: NonNullable<Json>
           cover_photo_id: string | null
           created_at: string
           description: string | null
@@ -234,6 +235,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           album_id: string
+          cover_crops?: NonNullable<Json>
           cover_photo_id?: string | null
           created_at?: string
           description?: string | null
@@ -253,6 +255,7 @@ export type Database = {
         }
         Update: {
           album_id?: string
+          cover_crops?: NonNullable<Json>
           cover_photo_id?: string | null
           created_at?: string
           description?: string | null

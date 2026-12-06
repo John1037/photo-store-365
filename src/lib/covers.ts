@@ -1,13 +1,14 @@
-// Hero image resolution. Placeholder rules until hero images are defined:
-// set   -> its cover photo (first photo by default)
-// album -> its chosen cover set, else first set with a cover
+// Hero image resolution:
+// set     -> its cover photo + per-layout framing (first photo, auto framing by default)
+// album   -> its chosen cover set, else first set with a cover
 // project -> its chosen cover set, else first album with a cover
 import type { Album, CoverPhoto, Project, SetWithCover } from './api'
+import { parseCrops, type HeroCrops } from './display'
 
-export type CoverRef = { setId: string; photo: CoverPhoto } | null
+export type CoverRef = { setId: string; photo: CoverPhoto; crops: HeroCrops } | null
 
 export function setCover(set: SetWithCover | undefined): CoverRef {
-  return set?.cover ? { setId: set.id, photo: set.cover } : null
+  return set?.cover ? { setId: set.id, photo: set.cover, crops: parseCrops(set.cover_crops) } : null
 }
 
 export function albumCover(album: Album, sets: SetWithCover[]): CoverRef {

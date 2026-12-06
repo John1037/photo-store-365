@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from './supabase'
-import type { Database } from './database.types'
+import type { Database, Json } from './database.types'
 import { naturalCompare } from './util'
 
 type Tables = Database['public']['Tables']
@@ -82,6 +82,7 @@ export async function deleteRow(table: Editable, id: string) {
   check(await supabase.from(table).delete().eq('id', id).select('id'))
 }
 
-export async function setSetCover(setId: string, photoId: string) {
-  check(await supabase.from('sets').update({ cover_photo_id: photoId }).eq('id', setId).select('id'))
+/** Set the hero source photo. Framing is per photo, so it is replaced (or cleared). */
+export async function setSetCover(setId: string, photoId: string, crops: Record<string, Json> = {}) {
+  check(await supabase.from('sets').update({ cover_photo_id: photoId, cover_crops: crops }).eq('id', setId).select('id'))
 }
